@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 - Unreleased
+## 1.0.0 - 2026-12-29
 
 - First release: import templates for data objects, built and run in the classic admin.
 - Sources: uploaded files, files on the server and URLs; Excel, CSV and JSON; columns by header or position.
