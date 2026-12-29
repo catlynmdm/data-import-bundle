@@ -29,7 +29,9 @@ class TemplateValidator
         $problems = [];
         $class = Resolver::classDefinition($template->className);
         if ($class === null) {
-            $problems[] = \sprintf('Choose the class of the objects (class "%s" not found).', $template->className);
+            $problems[] = trim($template->className) === ''
+                ? 'Choose the class of the objects.'
+                : \sprintf('Choose the class of the objects (class "%s" not found).', $template->className);
         }
 
         $source = $template->source();

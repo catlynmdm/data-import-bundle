@@ -69,7 +69,7 @@ body.cdi { margin: 0; font: 13px/1.5 var(--cdi-font); color: var(--cdi-text); ba
 .cdi-btn--small { padding: 2px 8px; min-height: 26px; font-size: 12px; }
 .cdi-btn--ghost { border-color: transparent; background: none; }
 .cdi-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.cdi-field { display: grid; gap: 4px; }
+.cdi-field { display: grid; gap: 4px; align-content: start; }
 .cdi-field__wrap { display: grid; gap: 4px; }
 .cdi-field__label { font-weight: 500; color: var(--cdi-text-2); font-size: 12px; }
 .cdi-field__help { color: var(--cdi-muted); font-size: 12px; }

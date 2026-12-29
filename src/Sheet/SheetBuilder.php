@@ -152,23 +152,30 @@ class SheetBuilder
 
         $data = $book->getActiveSheet();
         $data->setTitle(self::sheetTitle((string) ($template->source()['sheet'] ?: 'Data')));
-        $headerRow = max(1, (int) $template->source()['headerRow']);
+        // A template without a header row reads data from row 1: the sheet then has no header row either, and the column
+        // names are notes on the first row's cells (and listed by column letter in the instructions).
+        $headerRow = (int) $template->source()['headerRow'];
+        $firstRow = $headerRow + 1;
         $lists = null;
         $listColumn = 0;
 
         foreach ($columns as $i => $column) {
             $letter = Coordinate::stringFromColumnIndex($i + 1);
-            $cell = $letter.$headerRow;
-            $data->setCellValue($cell, $column['header'].($column['required'] && !str_ends_with($column['header'], '*') ? ' *' : ''));
+            $title = $column['header'].($column['required'] && !str_ends_with($column['header'], '*') ? ' *' : '');
+            $cell = $letter.max(1, $headerRow);
+            if ($headerRow > 0) {
+                $data->setCellValue($cell, $title);
+            }
             $data->getColumnDimension($letter)->setWidth(max(12, min(40, mb_strlen($column['header']) + 6)));
             $hint = $column['hint'];
-            if ($hint->notes !== []) {
+            $notes = $headerRow > 0 ? $hint->notes : [$title, ...$hint->notes];
+            if ($notes !== []) {
                 $comment = $data->getComment($cell);
-                $comment->getText()->createTextRun(implode("\n", $hint->notes));
+                $comment->getText()->createTextRun(implode("\n", $notes));
                 $comment->setWidth('260pt');
                 $comment->setHeight('90pt');
             }
-            $range = $letter.($headerRow + 1).':'.$letter.($headerRow + self::ROWS);
+            $range = $letter.$firstRow.':'.$letter.($headerRow + self::ROWS);
             if ($hint->list !== null && $hint->list !== []) {
                 $lists ??= $this->listsSheet($book);
                 $listLetter = Coordinate::stringFromColumnIndex(++$listColumn);
@@ -183,10 +190,12 @@ class SheetBuilder
                 $this->validate($data, $range, $hint->integer ? DataValidation::TYPE_WHOLE : DataValidation::TYPE_DECIMAL, (string) $min, (string) $max, true, ucfirst(substr(\Catlyn\DataImportBundle\Mapping\Values::numberRule($hint->min, $hint->max, $hint->integer), 7)).' is expected.');
             }
         }
-        $header = $data->getStyle('A'.$headerRow.':'.Coordinate::stringFromColumnIndex(max(1, \count($columns))).$headerRow);
-        $header->getFont()->setBold(true);
-        $header->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E8EEFB');
-        $data->freezePane('A'.($headerRow + 1));
+        if ($headerRow > 0) {
+            $header = $data->getStyle('A'.$headerRow.':'.Coordinate::stringFromColumnIndex(max(1, \count($columns))).$headerRow);
+            $header->getFont()->setBold(true);
+            $header->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E8EEFB');
+            $data->freezePane('A'.$firstRow);
+        }
         if ($headerRow > 1) {
             $data->setCellValue('A1', $template->name);
         }
@@ -240,21 +249,23 @@ class SheetBuilder
             [$template->name],
             [$template->description],
             [],
-            ['How to', \sprintf('Fill in one row per object in the "%s" sheet. Columns marked * are required. Keep the header row as it is.', $dataSheet)],
+            ['How to', (int) $template->source()['headerRow'] > 0
+                ? \sprintf('Fill in one row per object in the "%s" sheet. Columns marked * are required. Keep the header row as it is.', $dataSheet)
+                : \sprintf('Fill in one row per object in the "%s" sheet, starting in row 1: this file has no header row. The columns are in the order listed below (A, B, ...); columns marked * are required.', $dataSheet)],
             ['Empty cells', 'An empty cell keeps the current value of an existing object (unless the template clears it).'],
             ['Dropdowns', 'Columns with a list only accept its values. Values pasted into Excel skip its check; the import still refuses wrong values and tells you which row and why.'],
             ['Import', 'Upload the filled-in file in Catlyn: Data Import, this template, Source. Then Preview, and Start import.'],
             [],
             ['Column', 'Required', 'What to enter', 'Allowed values'],
         ];
-        foreach ($columns as $column) {
+        foreach ($columns as $i => $column) {
             $hint = $column['hint'];
             $what = $hint->notes;
             if ($hint->number && $what === []) {
                 $what[] = 'A number.';
             }
             $rows[] = [
-                $column['header'],
+                ((int) $template->source()['headerRow'] > 0 ? '' : Coordinate::stringFromColumnIndex($i + 1).': ').$column['header'],
                 $column['required'] ? 'Yes' : '',
                 implode(' ', $what),
                 $hint->list !== null ? (\count($hint->list) > 15 ? \sprintf('%d values, see the dropdown', \count($hint->list)) : implode(', ', $hint->list)) : '',

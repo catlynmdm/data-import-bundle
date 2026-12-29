@@ -312,6 +312,44 @@ final class ImportFlowTest extends KernelTestCase
         self::assertStringContainsString('Brand "Nobody"', $this->refusals($run)['M-2'], 'negative prices pass, as in Pimcore; the unknown brand refuses the row');
     }
 
+    public function testSheetOfATemplateWithoutHeaderRowImports(): void
+    {
+        $direct = static fn (string $field, array $more = []) => ['type' => 'direct', 'settings' => ['field' => $field] + $more];
+        $template = $this->templates()->save(new Template(null, 'DI test no header '.uniqid(), 'DiProduct', [
+            'source' => ['type' => 'upload', 'format' => 'xlsx', 'sheet' => 'Products', 'headerRow' => 0],
+            'resolver' => ['match' => ['type' => 'field', 'settings' => ['column' => 0, 'field' => 'sku', 'label' => 'SKU']], 'folder' => ['type' => 'static', 'path' => self::FOLDER.'/NoHeader']],
+            'mappings' => [
+                ['label' => 'Name', 'columns' => [1], 'target' => $direct('name', ['language' => 'en']), 'required' => 'new'],
+                ['label' => 'Price', 'columns' => [2], 'operators' => [['type' => 'numeric']], 'target' => $direct('price')],
+            ],
+        ]));
+        self::assertSame([], static::getContainer()->get(\Catlyn\DataImportBundle\Template\TemplateValidator::class)->problems($template));
+
+        $file = self::$dir.'/no-header.xlsx';
+        file_put_contents($file, static::getContainer()->get(SheetBuilder::class)->build($template));
+        $book = IOFactory::load($file);
+        $data = $book->getSheet(0);
+        self::assertNull($data->getCell('A1')->getValue(), 'no header row: data starts in row 1');
+        self::assertStringStartsWith('SKU *', $data->getComment('A1')->getText()->getPlainText(), 'the column name is a note on the first cell');
+        self::assertSame('decimal', $data->getDataValidationCollection()['C1:C5000']->getType());
+        self::assertSame('B: Name', $book->getSheetByName('Instructions')->getCell('A11')->getValue());
+
+        // filled in and imported with the same template: every row is data
+        $data->fromArray([['N-1', 'No header walker', '20'], ['N-2', 'No header chair', '30']], null, 'A1');
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($file);
+        $run = $this->runner()->start($template, $file, sync: true);
+        self::assertSame([2, 2, 0], [$run->total, $run->created, $run->refused], (string) $run->message);
+        self::assertSame('No header chair', $this->product('N-2')->get('name', 'en'));
+    }
+
+    public function testValidatorSaysWhatIsMissing(): void
+    {
+        $problems = static::getContainer()->get(\Catlyn\DataImportBundle\Template\TemplateValidator::class)->problems(new Template(null, 'DI test x', '', []));
+        self::assertContains('Choose the class of the objects.', $problems);
+        $problems = static::getContainer()->get(\Catlyn\DataImportBundle\Template\TemplateValidator::class)->problems(new Template(null, 'DI test x', 'Gone', []));
+        self::assertContains('Choose the class of the objects (class "Gone" not found).', $problems);
+    }
+
     private function template(array $processing = []): Template
     {
         $direct = static fn (string $field, array $more = []) => ['type' => 'direct', 'settings' => ['field' => $field] + $more];
