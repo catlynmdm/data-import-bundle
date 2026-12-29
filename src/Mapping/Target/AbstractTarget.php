@@ -7,6 +7,7 @@ namespace Catlyn\DataImportBundle\Mapping\Target;
 use Catlyn\DataImportBundle\Exception\InvalidTemplateException;
 use Catlyn\DataImportBundle\Mapping\ColumnHint;
 use Catlyn\DataImportBundle\Mapping\FieldConverter;
+use Catlyn\DataImportBundle\Mapping\FieldLookup;
 use Catlyn\DataImportBundle\Mapping\TargetInterface;
 use Catlyn\DataImportBundle\Sheet\ObjectValueList;
 use Catlyn\Model\DataObject\ClassDefinition;
@@ -26,16 +27,8 @@ abstract class AbstractTarget implements TargetInterface
      */
     protected static function field(ClassDefinition $class, string $name): array
     {
-        $field = $class->getFieldDefinition($name);
-        if ($field instanceof Data && !$field instanceof Data\Localizedfields) {
-            return [$field, false];
-        }
-        $localized = $class->getFieldDefinition('localizedfields');
-        if ($localized instanceof Data\Localizedfields && ($field = $localized->getFieldDefinition($name)) instanceof Data) {
-            return [$field, true];
-        }
-
-        throw new InvalidTemplateException(\sprintf('Class "%s" has no field "%s".', $class->getName(), $name));
+        return FieldLookup::find($class, $name)
+            ?? throw new InvalidTemplateException(\sprintf('Class "%s" has no field "%s".', $class->getName(), $name));
     }
 
     protected static function language(string $language, bool $localized): ?string

@@ -1,6 +1,12 @@
 # Changelog
 
-## 1.0.0 - Unreleased
+## 1.0.1 - Unreleased
+
+- Localized fields: a column mapped to another language than the default one wrote into the default language, so
+  the last such column won and the other languages stayed empty. Each column now writes its own language. The same
+  check also gives finding objects by a localized field and matching rows by one their language.
+
+## 1.0.0 - 2026-12-29
 
 - First release: import templates for data objects, built and run in the classic admin.
 - Sources: uploaded files, files on the server and URLs; Excel, CSV and JSON; columns by header or position.
