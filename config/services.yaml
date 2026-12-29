@@ -66,6 +66,7 @@ services:
         public: true
         arguments:
             $db: '@doctrine.dbal.default_connection'
+            $http: '@catlyn_data_import.http_client'
             $bus: '@?messenger.default_bus'
             $logger: '@?logger'
             $background: '%catlyn_data_import.assets_in_background%'
@@ -75,7 +76,9 @@ services:
         public: true
         arguments:
             $storageDir: '%catlyn_data_import.storage_dir%'
+            $http: '@catlyn_data_import.http_client'
             $projectDir: '%kernel.project_dir%'
+            $sourceDirs: '%catlyn_data_import.source_dirs%'
 
     Catlyn\DataImportBundle\Security\AccessGuard:
         arguments: { $security: '@?security.helper' }

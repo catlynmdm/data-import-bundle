@@ -41,12 +41,16 @@ again. Use a development project, never one with real data.
     bin/console catlyn:bundle:install CatlynDataImportBundle
     ```
 
-2. The tests use the kernel's test container. If the project's `test` environment isn't set up, enable it in the
-   environment you run the tests in, e.g. `config/packages/dev/test_container.yaml`:
+2. The tests use the kernel's test container, and download photos from a web server on 127.0.0.1, which the bundle
+   refuses by default. Enable both in the environment you run the tests in, e.g.
+   `config/packages/dev/test_container.yaml`:
 
     ```yaml
     framework:
         test: true
+
+    catlyn_data_import:
+        allow_private_urls: true
     ```
 
 3. Run PHPUnit from the project, with the bundle's configuration:

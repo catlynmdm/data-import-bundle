@@ -74,7 +74,23 @@ catlyn_data_import:
     assets_in_background: true
     # Runs kept per template, with their log and file.
     keep_runs: 30
+    # Folders the source "File on the server" may read from. Paths elsewhere, also through links or "..", are
+    # refused. An empty list turns that source off.
+    source_dirs: ['%kernel.project_dir%/var/import']
+    # Downloads (source URLs and images from URLs) from private, local and reserved addresses.
+    allow_private_urls: false
 ```
+
+### Files on the server and downloads
+
+Anyone who may manage templates chooses where a template reads its file, and the rows of a file can name images to
+download. So by default:
+
+- a template reads files on the server only from `var/import`. Put the folders your files arrive in under
+  `source_dirs`, for example `['%kernel.project_dir%/var/import', '/srv/exchange/supplier']`. Don't list a folder
+  that holds configuration or secrets, such as the project folder itself;
+- downloads refuse private, local and reserved addresses (`127.0.0.1`, `10.x`, `192.168.x`, `169.254.x`, `::1` …),
+  also after a redirect. To import from a server in your own network, set `allow_private_urls: true`.
 
 Use any Messenger transport, for example RabbitMQ:
 

@@ -69,6 +69,10 @@ final class ImportFlowTest extends KernelTestCase
     protected function setUp(): void
     {
         self::bootKernel();
+        self::assertTrue(
+            static::getContainer()->getParameter('catlyn_data_import.allow_private_urls'),
+            'The tests download photos from a local web server: set catlyn_data_import.allow_private_urls to true in the test project (CONTRIBUTING.md).',
+        );
         TestCatalog::ensure();
         TestCatalog::clean(self::FOLDER);
         $this->db()->executeStatement("DELETE FROM catlyn_data_import_template WHERE name LIKE 'DI test%'");
