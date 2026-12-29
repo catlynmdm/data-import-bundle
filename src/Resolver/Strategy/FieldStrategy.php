@@ -7,6 +7,7 @@ namespace Catlyn\DataImportBundle\Resolver\Strategy;
 use Catlyn\DataImportBundle\Exception\ValueRefusedException;
 use Catlyn\DataImportBundle\Import\RowContext;
 use Catlyn\DataImportBundle\Lookup\ObjectFinder;
+use Catlyn\DataImportBundle\Mapping\FieldLookup;
 use Catlyn\DataImportBundle\Mapping\SettingsField;
 use Catlyn\Model\DataObject\Concrete;
 
@@ -58,7 +59,7 @@ final class FieldStrategy extends AbstractStrategy
         if ($field === '' || \in_array($field, ['key', 'o_key'], true)) {
             return;
         }
-        $localized = $object->getClass()->getFieldDefinition($field) === null;
+        $localized = FieldLookup::isLocalized($object->getClass(), $field);
         $object->set($field, $identifier, $localized ? ((string) ($settings['language'] ?? '') ?: \Catlyn\Tool::getDefaultLanguage()) : null);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Catlyn\DataImportBundle\Lookup;
 
 use Catlyn\DataImportBundle\Exception\InvalidTemplateException;
+use Catlyn\DataImportBundle\Mapping\FieldLookup;
 use Catlyn\Model\DataObject;
 use Catlyn\Model\DataObject\ClassDefinition;
 use Catlyn\Model\DataObject\Concrete;
@@ -60,11 +61,9 @@ class ObjectFinder
         /** @var DataObject\Listing\Concrete $listing */
         $listing = new $listingClass();
         $listing->setUnpublished($unpublished);
-        $localized = $class->getFieldDefinition('localizedfields');
-        $isLocalized = $class->getFieldDefinition($field) === null
-            && $localized instanceof ClassDefinition\Data\Localizedfields
-            && $localized->getFieldDefinition($field) !== null;
-        if ($class->getFieldDefinition($field) === null && !$isLocalized && !\in_array($field, ['key', 'o_key'], true)) {
+        $found = FieldLookup::find($class, $field);
+        $isLocalized = $found[1] ?? false;
+        if ($found === null && !\in_array($field, ['key', 'o_key'], true)) {
             throw new InvalidTemplateException(\sprintf('Class "%s" has no field "%s".', $className, $field));
         }
         if ($isLocalized && $language) {

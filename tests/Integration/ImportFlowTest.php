@@ -342,6 +342,31 @@ final class ImportFlowTest extends KernelTestCase
         self::assertSame('No header chair', $this->product('N-2')->get('name', 'en'));
     }
 
+    public function testLocalizedFieldGetsTheLanguageOfItsColumn(): void
+    {
+        $languages = \Catlyn\Tool::getValidLanguages();
+        $other = array_values(array_diff($languages, ['en']))[0] ?? null;
+        if (!\in_array('en', $languages, true) || $other === null) {
+            self::markTestSkipped('Needs English and one more system language.');
+        }
+        $direct = static fn (string $field, array $more = []) => ['type' => 'direct', 'settings' => ['field' => $field] + $more];
+        $template = $this->templates()->save(new Template(null, 'DI test languages '.uniqid(), 'DiProduct', [
+            'source' => ['type' => 'upload', 'format' => 'xlsx', 'sheet' => 'Products', 'headerRow' => 1],
+            'resolver' => ['match' => ['type' => 'field', 'settings' => ['column' => 'SKU', 'field' => 'sku']], 'folder' => ['type' => 'static', 'path' => self::FOLDER.'/Languages']],
+            'mappings' => [
+                ['label' => 'Name (en)', 'columns' => ['Name (en)'], 'target' => $direct('name', ['language' => 'en']), 'required' => 'new'],
+                ['label' => 'Name (other)', 'columns' => ['Name (other)'], 'target' => $direct('name', ['language' => $other])],
+            ],
+        ]));
+
+        $file = Sheets::xlsx(self::$dir.'/languages.xlsx', ['SKU', 'Name (en)', 'Name (other)'], [['L-1', 'Walker', 'Gehhilfe']]);
+        $run = $this->runner()->start($template, $file, sync: true);
+        self::assertSame([1, 0], [$run->created, $run->refused], json_encode($this->refusals($run)));
+        $product = $this->product('L-1');
+        self::assertSame('Walker', $product->get('name', 'en'), 'the column of the other language must not overwrite English');
+        self::assertSame('Gehhilfe', $product->get('name', $other));
+    }
+
     public function testValidatorSaysWhatIsMissing(): void
     {
         $problems = static::getContainer()->get(\Catlyn\DataImportBundle\Template\TemplateValidator::class)->problems(new Template(null, 'DI test x', '', []));
