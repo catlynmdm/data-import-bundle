@@ -12,6 +12,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
+use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 
 final class CatlynDataImportExtension extends Extension implements PrependExtensionInterface
 {
@@ -22,6 +24,15 @@ final class CatlynDataImportExtension extends Extension implements PrependExtens
         $config = $this->processConfiguration(new Configuration(), $configs);
         foreach ($config as $key => $value) {
             $container->setParameter('catlyn_data_import.'.$key, $value);
+        }
+
+        // Downloads go through this client: without allow_private_urls it refuses private, local and reserved
+        // addresses, also after a redirect.
+        if ($config['allow_private_urls']) {
+            $container->setAlias('catlyn_data_import.http_client', 'http_client');
+        } else {
+            $container->register('catlyn_data_import.http_client', NoPrivateNetworkHttpClient::class)
+                ->setArguments([new Reference('http_client')]);
         }
 
         $loader = new YamlFileLoader($container, new FileLocator(__DIR__.'/../../config'));

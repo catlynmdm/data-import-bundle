@@ -642,7 +642,7 @@
                     return h("label", {class: "cdi-check", style: "margin-right:12px"}, radio, o[1]);
                 })) : null,
             s.type === "upload" ? uploadBox(s) : null,
-            s.type === "path" ? field("Path", input(s.path, change("path"), {placeholder: "/var/data/supplier/products.xlsx or var/import/*.csv", disabled: !manage}), "Absolute, or relative to the project. With * the newest matching file is used.") : null,
+            s.type === "path" ? field("Path", input(s.path, change("path"), {placeholder: ((cfg.sourceDirs || [])[0] || "var/import") + "/products.xlsx or " + ((cfg.sourceDirs || [])[0] || "var/import") + "/*.csv", disabled: !manage}), (cfg.sourceDirs && cfg.sourceDirs.length ? "Only files in " + cfg.sourceDirs.join(", ") + ". " : "Files on the server are turned off here (setting catlyn_data_import.source_dirs). ") + "Absolute, or relative to the project. With * the newest matching file is used.") : null,
             s.type === "url" ? field("URL", input(s.url, change("url"), {placeholder: "https://example.com/feed.csv", disabled: !manage}), "Downloaded at the start of every run.") : null
         );
 

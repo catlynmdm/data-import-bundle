@@ -1,10 +1,16 @@
 # Changelog
 
-## 1.0.1 - Unreleased
+## 1.0.1 - 2026-12-29
 
 - Localized fields: a column mapped to another language than the default one wrote into the default language, so
-  the last such column won and the other languages stayed empty. Each column now writes its own language. The same
-  check also gives finding objects by a localized field and matching rows by one their language.
+  the last such column won and the other languages stayed empty. Each column now writes its own language. Finding
+  objects by a localized field and matching rows by one also use the language set in the template now.
+- Files on the server: templates read them only from the folders in the new `source_dirs` setting, by default
+  `var/import`. Before, a template could read any file the web server can read, such as the project's `.env`.
+- Downloads: source URLs and images from URLs no longer reach private, local and reserved addresses, also after a
+  redirect. The new `allow_private_urls` setting allows them again, e.g. for a server in your own network.
+- **Upgrading:** templates that read files outside `var/import` need their folder in `source_dirs`, and templates or
+  files that download from your own network need `allow_private_urls: true`.
 
 ## 1.0.0 - 2026-12-29
 

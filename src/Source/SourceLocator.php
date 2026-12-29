@@ -20,10 +20,14 @@ class SourceLocator
 
     private readonly Filesystem $fs;
 
+    /**
+     * @param list<string>|null $sourceDirs folders files on the server may be read from; null: var/import of the project
+     */
     public function __construct(
         private readonly string $storageDir,
         private readonly ?HttpClientInterface $http = null,
         private readonly string $projectDir = '',
+        private readonly ?array $sourceDirs = null,
     ) {
         $this->fs = new Filesystem();
     }
@@ -101,16 +105,98 @@ class SourceLocator
         if ($path === '') {
             throw new SourceException('Enter the path of the file on the server.');
         }
+        $dirs = $this->allowedDirs();
+        if ($dirs === []) {
+            throw new SourceException('Files on the server are turned off here (setting catlyn_data_import.source_dirs).');
+        }
         if (!str_starts_with($path, '/') && $this->projectDir !== '') {
             $path = rtrim($this->projectDir, '/').'/'.$path;
         }
         if (str_contains($path, '*')) {
-            $matches = glob($path) ?: [];
+            $matches = array_values(array_filter(glob($path) ?: [], fn (string $m) => $this->resolveInside($m, $dirs) !== null && is_file($m)));
             usort($matches, static fn ($a, $b) => filemtime($b) <=> filemtime($a));
-            $path = $matches[0] ?? throw new SourceException(\sprintf('No file matches %s.', $path));
+            $path = $matches[0] ?? throw new SourceException(\sprintf('No file matches %s in %s.', $path, $this->describe($dirs)));
         }
 
-        return $path;
+        return $this->resolveInside($path, $dirs)
+            ?? throw new SourceException(\sprintf('Files on the server are read only from %s.', $this->describe($dirs)));
+    }
+
+    /** @return list<string> the folders files on the server may be read from, relative to the project where possible */
+    public function serverFolders(): array
+    {
+        $dirs = $this->allowedDirs();
+
+        return $dirs === [] ? [] : explode(', ', $this->describe($dirs));
+    }
+
+    /** @return list<string> the existing allowed folders, resolved, with a trailing slash */
+    private function allowedDirs(): array
+    {
+        $dirs = $this->sourceDirs ?? ($this->projectDir !== '' ? [rtrim($this->projectDir, '/').'/var/import'] : []);
+        $out = [];
+        foreach ($dirs as $dir) {
+            $dir = trim((string) $dir);
+            if ($dir !== '' && !str_starts_with($dir, '/') && $this->projectDir !== '') {
+                $dir = rtrim($this->projectDir, '/').'/'.$dir;
+            }
+            if ($dir !== '' && ($real = realpath($dir)) !== false && is_dir($real)) {
+                $out[] = rtrim($real, '/').'/';
+            }
+        }
+        if ($out === [] && $dirs !== []) {
+            // configured but not created yet: create the first one, so the message can point at it
+            $first = (string) $dirs[0];
+            if (!str_starts_with($first, '/') && $this->projectDir !== '') {
+                $first = rtrim($this->projectDir, '/').'/'.$first;
+            }
+            try {
+                $this->fs->mkdir($first);
+            } catch (\Throwable) {
+            }
+            if (($real = realpath($first)) !== false) {
+                $out[] = rtrim($real, '/').'/';
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The real path of $path (links and ".." resolved) if it lies in one of the folders, null otherwise. A missing
+     * file in an allowed folder resolves too, so the run can say it is missing.
+     *
+     * @param list<string> $dirs
+     */
+    private function resolveInside(string $path, array $dirs): ?string
+    {
+        $real = realpath($path);
+        if ($real === false) {
+            if (\in_array(basename($path), ['', '.', '..'], true)) {
+                return null;
+            }
+            $parent = realpath(\dirname($path));
+            $real = $parent === false ? null : rtrim($parent, '/').'/'.basename($path);
+        }
+        if ($real === null) {
+            return null;
+        }
+        foreach ($dirs as $dir) {
+            if (str_starts_with($real, $dir)) {
+                return $real;
+            }
+        }
+
+        return null;
+    }
+
+    /** @param list<string> $dirs */
+    private function describe(array $dirs): string
+    {
+        $root = $this->projectDir !== '' ? (realpath($this->projectDir) ?: $this->projectDir) : '';
+        $names = array_map(static fn (string $d) => $root !== '' && str_starts_with($d, rtrim($root, '/').'/') ? substr($d, \strlen(rtrim($root, '/')) + 1) : $d, $dirs);
+
+        return implode(', ', array_map(static fn (string $d) => rtrim($d, '/'), $names));
     }
 
     /** @return array{0: string, 1: string} */
